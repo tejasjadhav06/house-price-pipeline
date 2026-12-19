@@ -31,5 +31,16 @@ pipeline {
                 sh "kubectl set image deployment house-price-prediction house-price-model=tejas0227/house-price-model:${BUILD_NUMBER}"
             }
         }
+	stage("Check Output") {
+            steps {
+                sh """
+                    kubectl rollout status deployment/house-price-prediction --timeout=120s
+                    POD=\$(kubectl get pods -l app=house-price-model --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1].metadata.name}')
+                    echo "Inspecting pod: app=house-price-model"
+                    kubectl logs app=house-price-model --tail=50
+                """
+            }
+        }
+
     }
 }
