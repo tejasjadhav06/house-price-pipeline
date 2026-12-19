@@ -32,22 +32,19 @@ pipeline {
             }
         }
 	stage("Check Output") {
-    	     steps {
+    		steps {
         	sh """
             	kubectl rollout status deployment/house-price-prediction --timeout=120s
             	SELECTOR=\$(kubectl get deployment house-price-prediction -o go-template='{{range \$k, \$v := .spec.selector.matchLabels}}{{\$k}}={{\$v}},{{end}}' | sed 's/,\$//')
-            	echo "Selector: \$SELECTOR"
-            	POD=\$(kubectl get pods -l "\$SELECTOR" --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1].metadata.name}' 2>/dev/null || true)
-            	if [ -n "\$POD" ]; then
-                	echo "Inspecting pod: \$POD"
-                	kubectl logs "\$POD" --tail=50 || true
-            	else
-                	kubectl logs deployment/house-price-prediction --tail=50 || true
-            	fi
+            	POD=\$(kubectl get pods -l "\$SELECTOR" --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1].metadata.name}')
+            	echo "Inspecting pod: \$POD"
+            	kubectl wait --for=condition=Ready "pod/\$POD" --timeout=60s || true
+            	kubectl get pod "\$POD" -o wide
+            	kubectl logs "\$POD" --tail=50 || true
+            	kubectl logs "\$POD" --previous --tail=50 2>/dev/null || true
         	"""
-    	    }
+           }
 	}
-
 
     }
 }
