@@ -32,21 +32,22 @@ pipeline {
             }
         }
 	stage("Check Output") {
-	    steps {
-	        sh """
-		kubectl rollout status deployment/house-price-prediction --timeout=120s
-		SELECTOR=\$(kubectl get deployment house-price-prediction -o jsonpath='{.spec.selector.matchLabels}' | tr -d '{}":' | tr ',' '\n' | paste -sd ',' -)
-		POD=\$(kubectl get pods -l "\$SELECTOR" --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1].metadata.name}' 2>/dev/null || true)
-		if [ -n "\$POD" ]; then
-			echo "Inspecting pod: \$POD"
-			kubectl logs "\$POD" --tail=50
-		else
-			echo "Falling back to deployment logs"
-			kubectl logs deployment/house-price-prediction --tail=50
-		fi
-		"""
-	   }
-       }
+    	     steps {
+        	sh """
+            	kubectl rollout status deployment/house-price-prediction --timeout=120s
+            	SELECTOR=\$(kubectl get deployment house-price-prediction -o go-template='{{range \$k, \$v := .spec.selector.matchLabels}}{{\$k}}={{\$v}},{{end}}' | sed 's/,\$//')
+            	echo "Selector: \$SELECTOR"
+            	POD=\$(kubectl get pods -l "\$SELECTOR" --sort-by=.metadata.creationTimestamp -o jsonpath='{.items[-1].metadata.name}' 2>/dev/null || true)
+            	if [ -n "\$POD" ]; then
+                	echo "Inspecting pod: \$POD"
+                	kubectl logs "\$POD" --tail=50 || true
+            	else
+                	kubectl logs deployment/house-price-prediction --tail=50 || true
+            	fi
+        	"""
+    	    }
+	}
+
 
     }
 }
